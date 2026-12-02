@@ -84,7 +84,10 @@ class LLMClient:
         # twice before giving up, and report every failure so the cause is visible.
         attempts = [m for m in candidates for _ in range(2)]
         errors: list[str] = []
+        rate_limited: set[str] = set()
         for idx, model_name in enumerate(attempts):
+            if model_name in rate_limited:
+                continue  # 429 = shared free pool is full; retrying wastes minutes
             try:
                 return self._generate_chat_completions(
                     endpoint="https://openrouter.ai/api/v1/chat/completions",
@@ -100,7 +103,9 @@ class LLMClient:
                 )
             except LLMError as exc:
                 errors.append(f"tentativo {idx + 1}: {exc}")
-                print(f"      [OpenRouter] {errors[-1]}")
+                print(f"      [OpenRouter] {errors[-1][:300]}")
+                if "HTTP 429" in str(exc):
+                    rate_limited.add(model_name)
                 if idx < len(attempts) - 1:
                     time.sleep(5)
         raise LLMError("OpenRouter non ha risposto correttamente.\n" + "\n".join(errors))
