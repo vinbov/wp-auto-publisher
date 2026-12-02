@@ -1,0 +1,61 @@
+# Configurazione del generatore e publisher automatico per WordPress
+# Modalità predefinita: ZERO API key esterne e ZERO abbonamenti.
+
+site:
+  name: "Il Mio Blog"
+  # Descrivi brevemente il tuo sito e il pubblico target per guidare la ricerca degli argomenti correlati
+  niche_description: "Tecnologia, produttività digitale, intelligenza artificiale applicata al lavoro e guide pratiche"
+  language: "it"
+  tone: "Professionale, chiaro, informativo e coinvolgente, orientato a consigli pratici"
+  target_audience: "Professionisti, imprenditori e appassionati che cercano guide pratiche e aggiornamenti affidabili"
+  min_words: 900
+  max_words: 1400
+
+topics:
+  # Argomenti principali (pillar topics) su cui fare ricerca e trovare sotto-argomenti correlati
+  pillars:
+    - "Intelligenza Artificiale e automazione"
+    - "Produttività e strumenti digitali"
+    - "Trend tecnologici e innovazione"
+  # Parole chiave aggiuntive per la ricerca notizie su Google News RSS e Wikipedia (senza API key)
+  news_keywords:
+    - "intelligenza artificiale lavoro"
+    - "automazione aziendale"
+    - "strumenti produttività"
+  # Eventuali feed RSS di settore da monitorare per trovare spunti correlati (opzionale)
+  rss_feeds: []
+
+research:
+  # Quanti articoli recenti leggere dal tuo WordPress per evitare duplicati e trovare argomenti correlati
+  fetch_existing_posts_limit: 50
+  # Usa Google News RSS + Wikipedia API (gratis, senza API key) per ricerche aggiornate
+  enable_web_research: true
+  # Numero massimo di link interni verso tuoi articoli correlati da inserire automaticamente nel testo
+  internal_links_count: 2
+
+publishing:
+  # "publish" per pubblicare subito in automatico, "draft" per salvare come bozza
+  default_status: "publish"
+  # Slug o nome di una categoria WordPress esistente (lascia vuoto "" per usare quella predefinita del sito)
+  default_category: ""
+  # Crea automaticamente nuovi tag su WordPress se non esistono ancora
+  auto_create_tags: true
+  # Aggiunge in fondo una sezione discreta con le fonti trovate durante la ricerca
+  include_sources_section: true
+
+images:
+  # "auto" usa Openverse e Wikimedia Commons (gratis, senza API key).
+  # Se aggiungi facoltativamente PEXELS_API_KEY o UNSPLASH_ACCESS_KEY, li usa con priorità.
+  provider: "auto"
+  # "landscape" consigliato per le immagini in evidenza degli articoli
+  orientation: "landscape"
+  # Inserisce i crediti della licenza/autore nella didascalia dell'immagine su WordPress
+  credit_in_caption: true
+
+llm:
+  # "github_models" (predefinito): usa gratis il GITHUB_TOKEN automatico di GitHub Actions, zero API key!
+  # Altre opzioni facoltative: "gemini" o "openai"
+  provider: "github_models"
+  # Modello gratuito su GitHub Models: openai/gpt-4o-mini oppure openai/gpt-4o
+  model: "openai/gpt-4o-mini"
+  temperature: 0.7

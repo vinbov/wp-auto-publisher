@@ -1,0 +1,157 @@
+"""Unified LLM client supporting GitHub Models (zero external API keys), Gemini, and OpenAI."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+import requests
+
+from wp_auto_publisher.config import AppConfig
+
+
+@dataclass
+class WebSource:
+    title: str
+    url: str
+
+
+@dataclass
+class LLMResponse:
+    text: str
+    sources: list[WebSource] = field(default_factory=list)
+
+
+class LLMError(RuntimeError):
+    """Raised when an LLM request fails or returns unparseable content."""
+
+
+class LLMClient:
+    """HTTP wrapper for GitHub Models, OpenAI, and Gemini REST APIs."""
+
+    def __init__(self, config: AppConfig) -> None:
+        self.config = config
+        self.provider = config.llm.provider
+        self.model = config.llm.model
+        self.temperature = config.llm.temperature
+
+    def generate(self, prompt: str, use_web_search: bool = False) -> LLMResponse:
+        if self.provider == "github_models":
+            return self._generate_chat_completions(
+                endpoint="https://models.github.ai/inference/chat/completions",
+                token=self.config.secrets.github_token,
+                prompt=prompt,
+                provider_label="GitHub Models",
+            )
+        if self.provider == "openai":
+            return self._generate_chat_completions(
+                endpoint="https://api.openai.com/v1/chat/completions",
+                token=self.config.secrets.openai_api_key,
+                prompt=prompt,
+                provider_label="OpenAI",
+            )
+        return self._generate_gemini_rest(prompt, use_web_search=use_web_search)
+
+    def _generate_chat_completions(
+        self,
+        endpoint: str,
+        token: str,
+        prompt: str,
+        provider_label: str,
+    ) -> LLMResponse:
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        payload = {
+            "model": self.model,
+            "temperature": self.temperature,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are an expert editorial researcher and SEO content writer. Always follow JSON schema instructions strictly.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+        }
+        try:
+            resp = requests.post(endpoint, headers=headers, json=payload, timeout=90)
+            resp.raise_for_status()
+            data = resp.json()
+            text = data["choices"][0]["message"]["content"]
+        except Exception as exc:
+            raise LLMError(f"Errore chiamata {provider_label} ({self.model}): {exc}") from exc
+
+        if not text or not text.strip():
+            raise LLMError(f"{provider_label} ha restituito una risposta vuota.")
+        return LLMResponse(text=text, sources=[])
+
+    def _generate_gemini_rest(self, prompt: str, use_web_search: bool) -> LLMResponse:
+        endpoint = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+        )
+        payload: dict[str, Any] = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": self.temperature},
+        }
+        if use_web_search:
+            payload["tools"] = [{"google_search": {}}]
+
+        try:
+            resp = requests.post(
+                endpoint,
+                params={"key": self.config.secrets.gemini_api_key},
+                json=payload,
+                timeout=90,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        except Exception as exc:
+            raise LLMError(f"Errore chiamata Gemini REST API ({self.model}): {exc}") from exc
+
+        candidates = data.get("candidates") or []
+        if not candidates:
+            raise LLMError("Gemini non ha restituito candidati validi.")
+
+        parts = (candidates[0].get("content") or {}).get("parts") or []
+        text = "\n".join(str(p.get("text", "")) for p in parts if p.get("text")).strip()
+        if not text:
+            raise LLMError("Gemini ha restituito una risposta vuota.")
+
+        sources: list[WebSource] = []
+        metadata = candidates[0].get("groundingMetadata") or {}
+        seen_urls: set[str] = set()
+        for chunk in metadata.get("groundingChunks") or []:
+            web = chunk.get("web") or {}
+            uri = str(web.get("uri", "")).strip()
+            title = str(web.get("title", "")).strip() or uri
+            if uri and uri not in seen_urls:
+                seen_urls.add(uri)
+                sources.append(WebSource(title=title, url=uri))
+
+        return LLMResponse(text=text, sources=sources)
+
+
+def extract_json_object(text: str) -> dict[str, Any]:
+    """Extract a JSON object from raw LLM output, tolerating markdown code fences."""
+    cleaned = text.strip()
+    fence_match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, flags=re.DOTALL)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+    else:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            cleaned = cleaned[start : end + 1]
+
+    try:
+        parsed = json.loads(cleaned)
+    except json.JSONDecodeError as exc:
+        raise LLMError(f"Impossibile interpretare il JSON generato dal modello: {exc}\nRisposta: {text[:400]}") from exc
+
+    if not isinstance(parsed, dict):
+        raise LLMError("Il JSON restituito dal modello non è un oggetto.")
+    return parsed
