@@ -1,9 +1,10 @@
-"""Unified LLM client supporting GitHub Models (zero external API keys), Gemini, and OpenAI."""
+"""Unified LLM client supporting OpenRouter (free models), OpenAI, Gemini, and GitHub Models."""
 
 from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,7 +30,7 @@ class LLMError(RuntimeError):
 
 
 class LLMClient:
-    """HTTP wrapper for GitHub Models, OpenAI, and Gemini REST APIs."""
+    """HTTP wrapper for OpenRouter, OpenAI, Gemini, and GitHub Models REST APIs."""
 
     def __init__(self, config: AppConfig) -> None:
         self.config = config
@@ -38,10 +39,13 @@ class LLMClient:
         self.temperature = config.llm.temperature
 
     def generate(self, prompt: str, use_web_search: bool = False) -> LLMResponse:
+        if self.provider == "openrouter":
+            return self._generate_openrouter(prompt)
         if self.provider == "github_models":
             return self._generate_chat_completions(
                 endpoint="https://models.github.ai/inference/chat/completions",
                 token=self.config.secrets.github_token,
+                model=self.model,
                 prompt=prompt,
                 provider_label="GitHub Models",
                 extra_headers={
@@ -53,15 +57,45 @@ class LLMClient:
             return self._generate_chat_completions(
                 endpoint="https://api.openai.com/v1/chat/completions",
                 token=self.config.secrets.openai_api_key,
+                model=self.model,
                 prompt=prompt,
                 provider_label="OpenAI",
             )
         return self._generate_gemini_rest(prompt, use_web_search=use_web_search)
 
+    def _generate_openrouter(self, prompt: str) -> LLMResponse:
+        candidates = [self.model]
+        if self.model.endswith(":free") and self.model != "openrouter/free":
+            candidates.append("openrouter/free")
+
+        headers = {
+            "HTTP-Referer": self.config.secrets.wp_url or "https://github.com",
+            "X-Title": self.config.site.name or "wp-auto-publisher",
+        }
+        last_error: Exception | None = None
+        for idx, model_name in enumerate(candidates):
+            try:
+                return self._generate_chat_completions(
+                    endpoint="https://openrouter.ai/api/v1/chat/completions",
+                    token=self.config.secrets.openrouter_api_key,
+                    model=model_name,
+                    prompt=prompt,
+                    provider_label="OpenRouter",
+                    extra_headers=headers,
+                )
+            except LLMError as exc:
+                last_error = exc
+                if idx < len(candidates) - 1:
+                    time.sleep(2)
+                    continue
+                raise
+        raise LLMError(str(last_error))
+
     def _generate_chat_completions(
         self,
         endpoint: str,
         token: str,
+        model: str,
         prompt: str,
         provider_label: str,
         extra_headers: dict[str, str] | None = None,
@@ -75,7 +109,7 @@ class LLMClient:
         if extra_headers:
             headers.update(extra_headers)
         payload = {
-            "model": self.model,
+            "model": model,
             "temperature": self.temperature,
             "stream": False,
             "messages": [
@@ -89,17 +123,17 @@ class LLMClient:
         try:
             resp = requests.post(endpoint, headers=headers, json=payload, timeout=90)
         except requests.RequestException as exc:
-            raise LLMError(f"Errore di rete verso {provider_label} ({self.model}): {exc}") from exc
+            raise LLMError(f"Errore di rete verso {provider_label} ({model}): {exc}") from exc
 
         if not resp.ok:
             raise LLMError(
-                f"Errore HTTP {resp.status_code} da {provider_label} ({self.model}): {resp.text[:500]}"
+                f"Errore HTTP {resp.status_code} da {provider_label} ({model}): {resp.text[:500]}"
             )
 
         if not resp.text or not resp.text.strip():
             raise LLMError(
                 f"Risposta vuota (HTTP {resp.status_code}, Content-Type={resp.headers.get('Content-Type')}) "
-                f"da {provider_label} ({self.model})."
+                f"da {provider_label} ({model})."
             )
 
         try:

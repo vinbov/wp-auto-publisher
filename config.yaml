@@ -65,7 +65,8 @@ images:
   credit_in_caption: true
 
 llm:
-  # GitHub Models gratuito tramite GITHUB_TOKEN automatico di GitHub Actions
-  provider: "github_models"
-  model: "openai/gpt-4o-mini"
+  # OpenRouter gratuito (modelli ":free") tramite il secret OPENROUTER_API_KEY.
+  # Se il modello è occupato, il client riprova automaticamente con "openrouter/free".
+  provider: "openrouter"
+  model: "google/gemma-4-26b-a4b-it:free"
   temperature: 0.7

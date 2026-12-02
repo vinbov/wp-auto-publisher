@@ -54,8 +54,8 @@ class ImagesConfig:
 
 @dataclass(frozen=True)
 class LLMConfig:
-    provider: str = "github_models"
-    model: str = "openai/gpt-4o-mini"
+    provider: str = "openrouter"
+    model: str = "google/gemma-4-26b-a4b-it:free"
     temperature: float = 0.7
 
 
@@ -64,6 +64,7 @@ class SecretsConfig:
     wp_url: str
     wp_username: str
     wp_app_password: str
+    openrouter_api_key: str
     github_token: str
     gemini_api_key: str
     openai_api_key: str
@@ -169,13 +170,15 @@ def load_config(
         credit_in_caption=bool(images_raw.get("credit_in_caption", True)),
     )
 
-    llm_provider = str(llm_raw.get("provider", "github_models")).strip().lower()
-    if llm_provider not in {"github_models", "gemini", "openai"}:
-        raise ConfigError(f"llm.provider non valido: '{llm_provider}' (usa github_models, gemini o openai).")
+    llm_provider = str(llm_raw.get("provider", "openrouter")).strip().lower()
+    if llm_provider not in {"openrouter", "github_models", "gemini", "openai"}:
+        raise ConfigError(
+            f"llm.provider non valido: '{llm_provider}' (usa openrouter, github_models, gemini o openai)."
+        )
 
     llm = LLMConfig(
         provider=llm_provider,
-        model=str(llm_raw.get("model", "openai/gpt-4o-mini")).strip(),
+        model=str(llm_raw.get("model", "google/gemma-4-26b-a4b-it:free")).strip(),
         temperature=float(llm_raw.get("temperature", 0.7)),
     )
 
@@ -183,6 +186,7 @@ def load_config(
         wp_url=os.getenv("WP_URL", "").strip().rstrip("/"),
         wp_username=os.getenv("WP_USERNAME", "").strip(),
         wp_app_password=os.getenv("WP_APP_PASSWORD", "").strip(),
+        openrouter_api_key=os.getenv("OPENROUTER_API_KEY", "").strip(),
         github_token=os.getenv("GITHUB_TOKEN", "").strip(),
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
@@ -224,7 +228,9 @@ def _validate_secrets(
         if not secrets.wp_app_password:
             missing.append("WP_APP_PASSWORD")
 
-    if llm_provider == "github_models" and not secrets.github_token:
+    if llm_provider == "openrouter" and not secrets.openrouter_api_key:
+        missing.append("OPENROUTER_API_KEY")
+    elif llm_provider == "github_models" and not secrets.github_token:
         missing.append("GITHUB_TOKEN (automatico su GitHub Actions)")
     elif llm_provider == "gemini" and not secrets.gemini_api_key:
         missing.append("GEMINI_API_KEY")
