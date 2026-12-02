@@ -44,6 +44,10 @@ class LLMClient:
                 token=self.config.secrets.github_token,
                 prompt=prompt,
                 provider_label="GitHub Models",
+                extra_headers={
+                    "Accept": "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2022-11-28",
+                },
             )
         if self.provider == "openai":
             return self._generate_chat_completions(
@@ -60,15 +64,20 @@ class LLMClient:
         token: str,
         prompt: str,
         provider_label: str,
+        extra_headers: dict[str, str] | None = None,
     ) -> LLMResponse:
         headers = {
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": "wp-auto-publisher/0.2",
         }
+        if extra_headers:
+            headers.update(extra_headers)
         payload = {
             "model": self.model,
             "temperature": self.temperature,
+            "stream": False,
             "messages": [
                 {
                     "role": "system",
@@ -79,14 +88,31 @@ class LLMClient:
         }
         try:
             resp = requests.post(endpoint, headers=headers, json=payload, timeout=90)
-            resp.raise_for_status()
+        except requests.RequestException as exc:
+            raise LLMError(f"Errore di rete verso {provider_label} ({self.model}): {exc}") from exc
+
+        if not resp.ok:
+            raise LLMError(
+                f"Errore HTTP {resp.status_code} da {provider_label} ({self.model}): {resp.text[:500]}"
+            )
+
+        if not resp.text or not resp.text.strip():
+            raise LLMError(
+                f"Risposta vuota (HTTP {resp.status_code}, Content-Type={resp.headers.get('Content-Type')}) "
+                f"da {provider_label} ({self.model})."
+            )
+
+        try:
             data = resp.json()
             text = data["choices"][0]["message"]["content"]
         except Exception as exc:
-            raise LLMError(f"Errore chiamata {provider_label} ({self.model}): {exc}") from exc
+            raise LLMError(
+                f"Risposta non valida da {provider_label} (HTTP {resp.status_code}, "
+                f"Content-Type={resp.headers.get('Content-Type')}): {exc} | Body: {resp.text[:400]}"
+            ) from exc
 
         if not text or not text.strip():
-            raise LLMError(f"{provider_label} ha restituito una risposta vuota.")
+            raise LLMError(f"{provider_label} ha restituito un contenuto vuoto.")
         return LLMResponse(text=text, sources=[])
 
     def _generate_gemini_rest(self, prompt: str, use_web_search: bool) -> LLMResponse:

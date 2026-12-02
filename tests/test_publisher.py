@@ -99,7 +99,10 @@ def test_github_models_client_calls_inference_endpoint(tmp_path: Path, monkeypat
     client = LLMClient(config)
 
     mock_resp = MagicMock()
-    mock_resp.raise_for_status.return_value = None
+    mock_resp.ok = True
+    mock_resp.status_code = 200
+    mock_resp.text = '{"choices": [{"message": {"content": "{\\"ok\\": true}"}}]}'
+    mock_resp.headers = {"Content-Type": "application/json"}
     mock_resp.json.return_value = {"choices": [{"message": {"content": '{"ok": true}'}}]}
 
     with patch("wp_auto_publisher.llm_client.requests.post", return_value=mock_resp) as mock_post:
