@@ -29,6 +29,7 @@ site:
   target_audience: "Professionisti"
   min_words: 600
   max_words: 1000
+  editorial_guidelines: "Tono pratico per PMI B2B"
 topics:
   pillars:
     - "Automazione"
@@ -75,6 +76,7 @@ def test_load_config_dry_run_requires_only_github_token(tmp_path: Path, monkeypa
 
     config = load_config(cfg_path, env_path=None, require_wp=False)
     assert config.site.name == "Test Blog"
+    assert config.site.editorial_guidelines == "Tono pratico per PMI B2B"
     assert config.llm.provider == "github_models"
     assert config.secrets.github_token == "ghs_builtin_token"
 

@@ -1,61 +1,71 @@
-# Configurazione del generatore e publisher automatico per WordPress
+# Configurazione su misura per vincenzo-bove.it
 # Modalità predefinita: ZERO API key esterne e ZERO abbonamenti.
 
 site:
-  name: "Il Mio Blog"
-  # Descrivi brevemente il tuo sito e il pubblico target per guidare la ricerca degli argomenti correlati
-  niche_description: "Tecnologia, produttività digitale, intelligenza artificiale applicata al lavoro e guide pratiche"
+  name: "Vincenzo Bove — Consulenza Commerciale B2B"
+  niche_description: >
+    Consulenza commerciale sul campo per PMI B2B, founder e team di vendita che hanno un buon prodotto
+    e potenziali clienti ma faticano a trasformarli in fatturato costante.
+    Messaggio centrale: "vendere meglio, crescere con metodo" (diagnosi iniziale, sistema commerciale, abitudini di vendita).
   language: "it"
-  tone: "Professionale, chiaro, informativo e coinvolgente, orientato a consigli pratici"
-  target_audience: "Professionisti, imprenditori e appassionati che cercano guide pratiche e aggiornamenti affidabili"
-  min_words: 900
-  max_words: 1400
+  tone: >
+    Pratico, diretto, autorevole e concreto da consulente che lavora sul campo.
+    Chiaro per imprenditori e direttori commerciali: niente teoria astratta, niente tono da "guru motivazionale",
+    esempi realistici di trattative B2B, numeri, margini e processi replicabili.
+  target_audience: >
+    Titolari di PMI B2B, founder ancora bloccati nel ruolo di venditore principale,
+    direttori commerciali e team di vendita con trattative ferme o risultati discontinui.
+  min_words: 1000
+  max_words: 1500
+  editorial_guidelines: >
+    - Il sito ruota attorno a 3 leve (strategia commerciale, processi e pipeline, team enablement)
+      e analizza 9 aree aziendali: mercato, prodotto, posizionamento, processo di vendita, processo di acquisto,
+      customer journey, valore del cliente, marginalità, offerte.
+    - Quando è pertinente al tema, collega i concetti agli articoli già pubblicati sul sito (17 articoli esistenti
+      su scelta del consulente, organizzazione vendite/CRM/KPI/rete vendita, gestione trattative/preventivi/obiezioni/follow-up).
+    - Chiudi l'articolo con spunti operativi applicabili subito in azienda e un invito discreto e naturale
+      a valutare le risorse gratuite (guide PDF e check prodotto-mercato) o una call conoscitiva di 30 minuti su vincenzo-bove.it.
+    - Scrivi in prima persona singolare o con taglio consulenziale diretto, evitando liste generiche e slogan vuoti.
 
 topics:
-  # Argomenti principali (pillar topics) su cui fare ricerca e trovare sotto-argomenti correlati
+  # Temi principali (pillars) su cui cercare sotto-argomenti correlati ai 17 articoli esistenti
   pillars:
-    - "Intelligenza Artificiale e automazione"
-    - "Produttività e strumenti digitali"
-    - "Trend tecnologici e innovazione"
-  # Parole chiave aggiuntive per la ricerca notizie su Google News RSS e Wikipedia (senza API key)
+    - "Diagnosi commerciale, numeri delle vendite, marginalità e pricing B2B"
+    - "Processo di acquisto B2B, customer journey e sblocco delle trattative ferme"
+    - "Posizionamento dell'offerta, valore del cliente (CLV) e preventivi ad alta conversione"
+    - "Passaggio dal titolare-venditore a un sistema commerciale e team enablement"
+    - "Abitudini commerciali, incentivi, cruscotto vendite e previsione del fatturato"
+    - "Allineamento prodotto-mercato, budget commerciale e piano operativo a 90 giorni"
+  # Parole chiave per monitorare trend e notizie utili alle PMI italiane (Google News RSS + Wikipedia)
   news_keywords:
-    - "intelligenza artificiale lavoro"
-    - "automazione aziendale"
-    - "strumenti produttività"
-  # Eventuali feed RSS di settore da monitorare per trovare spunti correlati (opzionale)
+    - "PMI italiane vendite B2B fatturato"
+    - "gestione commerciale PMI margini prezzi"
+    - "CRM processo vendita B2B aziende"
+    - "mercato B2B Italia imprese commerciali"
   rss_feeds: []
 
 research:
-  # Quanti articoli recenti leggere dal tuo WordPress per evitare duplicati e trovare argomenti correlati
+  # Legge tutti gli articoli esistenti dal blog WordPress per evitare duplicati e costruire cluster correlati
   fetch_existing_posts_limit: 50
-  # Usa Google News RSS + Wikipedia API (gratis, senza API key) per ricerche aggiornate
   enable_web_research: true
-  # Numero massimo di link interni verso tuoi articoli correlati da inserire automaticamente nel testo
   internal_links_count: 2
 
 publishing:
-  # "publish" per pubblicare subito in automatico, "draft" per salvare come bozza
+  # "publish" per pubblicare in automatico Lunedì, Mercoledì e Venerdì
   default_status: "publish"
-  # Slug o nome di una categoria WordPress esistente (lascia vuoto "" per usare quella predefinita del sito)
   default_category: ""
-  # Crea automaticamente nuovi tag su WordPress se non esistono ancora
   auto_create_tags: true
-  # Aggiunge in fondo una sezione discreta con le fonti trovate durante la ricerca
-  include_sources_section: true
+  # Disattivato per mantenere uno stile editoriale consulenziale pulito (senza lista Wikipedia a fondo articolo)
+  include_sources_section: false
 
 images:
-  # "auto" usa Openverse e Wikimedia Commons (gratis, senza API key).
-  # Se aggiungi facoltativamente PEXELS_API_KEY o UNSPLASH_ACCESS_KEY, li usa con priorità.
+  # Openverse + Wikimedia Commons (gratis, senza API key)
   provider: "auto"
-  # "landscape" consigliato per le immagini in evidenza degli articoli
   orientation: "landscape"
-  # Inserisce i crediti della licenza/autore nella didascalia dell'immagine su WordPress
   credit_in_caption: true
 
 llm:
-  # "github_models" (predefinito): usa gratis il GITHUB_TOKEN automatico di GitHub Actions, zero API key!
-  # Altre opzioni facoltative: "gemini" o "openai"
+  # GitHub Models gratuito tramite GITHUB_TOKEN automatico di GitHub Actions
   provider: "github_models"
-  # Modello gratuito su GitHub Models: openai/gpt-4o-mini oppure openai/gpt-4o
   model: "openai/gpt-4o-mini"
   temperature: 0.7

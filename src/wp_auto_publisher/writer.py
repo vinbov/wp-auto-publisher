@@ -38,6 +38,12 @@ def write_article(config: AppConfig, llm: LLMClient, brief: ResearchBrief) -> Dr
         for l in brief.internal_links
     ) or "(Nessun link interno richiesto)"
 
+    guidelines_block = (
+        f"\nLINEE GUIDA EDITORIALI DEL BRAND:\n{config.site.editorial_guidelines}\n"
+        if config.site.editorial_guidelines
+        else ""
+    )
+
     prompt = f"""Sei un autore esperto e SEO copywriter per "{config.site.name}".
 Scrivi un articolo completo e originale basato sulla seguente ricerca editoriale.
 
@@ -48,7 +54,7 @@ SPECIFICHE EDITORIALI:
 - Lunghezza target: tra {config.site.min_words} e {config.site.max_words} parole
 - Argomento scelto: {brief.chosen_topic}
 - Correlazione col sito: {brief.correlation_rationale}
-- Parole chiave target: {", ".join(brief.target_keywords)}
+- Parole chiave target: {", ".join(brief.target_keywords)}{guidelines_block}
 
 PUNTI CHIAVE E DATI EMERSI DALLA RICERCA:
 {facts_block}

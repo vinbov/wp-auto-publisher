@@ -20,6 +20,7 @@ class SiteConfig:
     target_audience: str
     min_words: int
     max_words: int
+    editorial_guidelines: str = ""
 
 
 @dataclass(frozen=True)
@@ -131,6 +132,7 @@ def load_config(
         target_audience=str(site_raw.get("target_audience", "Lettori interessati al settore")).strip(),
         min_words=int(site_raw.get("min_words", 800)),
         max_words=int(site_raw.get("max_words", 1400)),
+        editorial_guidelines=str(site_raw.get("editorial_guidelines", "")).strip(),
     )
 
     topics = TopicsConfig(

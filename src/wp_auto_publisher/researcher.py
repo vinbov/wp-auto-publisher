@@ -174,13 +174,19 @@ def conduct_research(
         else "Scegli tu il miglior argomento nuovo ma STRETTAMENTE CORRELATO ai pillar del sito e agli articoli già pubblicati (es. approfondimento verticale, caso d'uso pratico, novità recente collegata o guida complementare)."
     )
 
+    guidelines_block = (
+        f"\nLINEE GUIDA EDITORIALI DEL SITO:\n{config.site.editorial_guidelines}\n"
+        if config.site.editorial_guidelines
+        else ""
+    )
+
     prompt = f"""Sei il caporedattore e ricercatore SEO del sito "{config.site.name}".
 Data odierna: {today_str}
 Lingua degli articoli: {config.site.language}
 Nicchia del sito: {config.site.niche_description}
 Pubblico target: {config.site.target_audience}
 Argomenti principali (pillars): {", ".join(config.topics.pillars)}
-Categorie esistenti su WordPress: {categories_block}
+Categorie esistenti su WordPress: {categories_block}{guidelines_block}
 
 ARTICOLI GIÀ PUBBLICATI SUL SITO (da NON duplicare, ma da usare per trovare argomenti correlati e link interni):
 {existing_posts_block}
