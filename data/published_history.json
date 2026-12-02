@@ -1,4 +1,16 @@
 {
-  "entries": [],
-  "used_image_refs": []
+  "entries": [
+    {
+      "topic": "Piano commerciale a 90 giorni: template e fasi per rilanciare le vendite in una PMI B2B",
+      "title": "Piano commerciale 90 giorni: template per rilanciare le vendite B2B",
+      "slug": "piano-commerciale-90-giorni-template-vendite-pmi",
+      "post_id": 496,
+      "post_url": "https://vincenzo-bove.it/?p=496",
+      "image_ref": "openverse:830c25c3-92a8-4b48-86ae-6f7c64b2b18d",
+      "published_at": "2026-12-02T15:08:07.891778+00:00"
+    }
+  ],
+  "used_image_refs": [
+    "openverse:830c25c3-92a8-4b48-86ae-6f7c64b2b18d"
+  ]
 }
