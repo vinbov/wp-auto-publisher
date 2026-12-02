@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -27,6 +28,13 @@ class LLMResponse:
 
 class LLMError(RuntimeError):
     """Raised when an LLM request fails or returns unparseable content."""
+
+
+def _ascii_header(value: str) -> str:
+    """HTTP headers must be latin-1; turn e.g. 'Bove — Consulenza' into 'Bove - Consulenza'."""
+    text = (value or "").replace("—", "-").replace("–", "-")
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    return " ".join(text.split())
 
 
 class LLMClient:
@@ -70,7 +78,7 @@ class LLMClient:
 
         headers = {
             "HTTP-Referer": self.config.secrets.wp_url or "https://github.com",
-            "X-Title": self.config.site.name or "wp-auto-publisher",
+            "X-Title": _ascii_header(self.config.site.name) or "wp-auto-publisher",
         }
         last_error: Exception | None = None
         for idx, model_name in enumerate(candidates):
