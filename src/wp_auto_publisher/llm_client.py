@@ -80,8 +80,11 @@ class LLMClient:
             "HTTP-Referer": self.config.secrets.wp_url or "https://github.com",
             "X-Title": _ascii_header(self.config.site.name) or "wp-auto-publisher",
         }
-        last_error: Exception | None = None
-        for idx, model_name in enumerate(candidates):
+        # Free models are often busy or return an empty message: try each model
+        # twice before giving up, and report every failure so the cause is visible.
+        attempts = [m for m in candidates for _ in range(2)]
+        errors: list[str] = []
+        for idx, model_name in enumerate(attempts):
             try:
                 return self._generate_chat_completions(
                     endpoint="https://openrouter.ai/api/v1/chat/completions",
@@ -90,14 +93,17 @@ class LLMClient:
                     prompt=prompt,
                     provider_label="OpenRouter",
                     extra_headers=headers,
+                    # Long articles need room: without max_tokens some free
+                    # providers cut the answer off and return empty content.
+                    extra_payload={"max_tokens": 8192},
+                    timeout=180,
                 )
             except LLMError as exc:
-                last_error = exc
-                if idx < len(candidates) - 1:
-                    time.sleep(2)
-                    continue
-                raise
-        raise LLMError(str(last_error))
+                errors.append(f"tentativo {idx + 1}: {exc}")
+                print(f"      [OpenRouter] {errors[-1]}")
+                if idx < len(attempts) - 1:
+                    time.sleep(5)
+        raise LLMError("OpenRouter non ha risposto correttamente.\n" + "\n".join(errors))
 
     def _generate_chat_completions(
         self,
@@ -107,6 +113,8 @@ class LLMClient:
         prompt: str,
         provider_label: str,
         extra_headers: dict[str, str] | None = None,
+        extra_payload: dict[str, Any] | None = None,
+        timeout: int = 90,
     ) -> LLMResponse:
         headers = {
             "Authorization": f"Bearer {token}",
@@ -128,8 +136,10 @@ class LLMClient:
                 {"role": "user", "content": prompt},
             ],
         }
+        if extra_payload:
+            payload.update(extra_payload)
         try:
-            resp = requests.post(endpoint, headers=headers, json=payload, timeout=90)
+            resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
         except requests.RequestException as exc:
             raise LLMError(f"Errore di rete verso {provider_label} ({model}): {exc}") from exc
 
@@ -154,7 +164,13 @@ class LLMClient:
             ) from exc
 
         if not text or not text.strip():
-            raise LLMError(f"{provider_label} ha restituito un contenuto vuoto.")
+            choice = data["choices"][0]
+            raise LLMError(
+                f"{provider_label} ({data.get('model') or model}) ha restituito un contenuto vuoto "
+                f"(finish_reason={choice.get('finish_reason')}, "
+                f"native_finish_reason={choice.get('native_finish_reason')}, "
+                f"error={choice.get('error') or data.get('error')})."
+            )
         return LLMResponse(text=text, sources=[])
 
     def _generate_gemini_rest(self, prompt: str, use_web_search: bool) -> LLMResponse:
