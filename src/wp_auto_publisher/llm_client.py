@@ -176,6 +176,15 @@ class LLMClient:
                 f"native_finish_reason={choice.get('native_finish_reason')}, "
                 f"error={choice.get('error') or data.get('error')})."
             )
+        used_model = data.get("model") or model
+        if data["choices"][0].get("finish_reason") == "length":
+            # The model hit its output limit: the JSON is cut off and unusable.
+            raise LLMError(
+                f"{provider_label} ({used_model}) ha interrotto la risposta per limite di lunghezza "
+                f"({len(text)} caratteri)."
+            )
+        if used_model != model:
+            print(f"      [{provider_label}] risposta generata da {used_model}")
         return LLMResponse(text=text, sources=[])
 
     def _generate_gemini_rest(self, prompt: str, use_web_search: bool) -> LLMResponse:
@@ -237,7 +246,8 @@ def extract_json_object(text: str) -> dict[str, Any]:
             cleaned = cleaned[start : end + 1]
 
     try:
-        parsed = json.loads(cleaned)
+        # strict=False accepts raw newlines inside strings, which models often emit in HTML.
+        parsed = json.loads(cleaned, strict=False)
     except json.JSONDecodeError as exc:
         raise LLMError(f"Impossibile interpretare il JSON generato dal modello: {exc}\nRisposta: {text[:400]}") from exc
 

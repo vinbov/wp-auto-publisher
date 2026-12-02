@@ -8,7 +8,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from wp_auto_publisher.config import AppConfig
-from wp_auto_publisher.llm_client import LLMClient, extract_json_object
+from wp_auto_publisher.llm_client import LLMClient, LLMError, extract_json_object
 from wp_auto_publisher.researcher import ResearchBrief
 
 
@@ -78,8 +78,17 @@ Rispondi ESCLUSIVAMENTE con un oggetto JSON valido con questa struttura esatta:
   "image_alt_text": "Descrizione accessibile e pertinente dell'immagine in evidenza in {config.site.language}"
 }}"""
 
-    llm_resp = llm.generate(prompt, use_web_search=False)
-    data = extract_json_object(llm_resp.text)
+    # Free models sometimes return broken or cut-off JSON: ask again before failing.
+    data: dict = {}
+    for attempt in range(1, 4):
+        llm_resp = llm.generate(prompt, use_web_search=False)
+        try:
+            data = extract_json_object(llm_resp.text)
+            break
+        except LLMError as exc:
+            print(f"      [Scrittura] tentativo {attempt} con JSON non valido: {str(exc)[:200]}")
+            if attempt == 3:
+                raise
 
     title = str(data.get("title", brief.chosen_topic)).strip()
     raw_slug = str(data.get("slug", "")).strip() or title
