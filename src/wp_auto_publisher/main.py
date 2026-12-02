@@ -36,6 +36,11 @@ def run_pipeline(
             app_password=config.secrets.wp_app_password,
         )
         print(f"[1/5] Lettura articoli recenti da WordPress ({config.secrets.wp_url})...")
+        if not dry_run:
+            # Reading posts works without login, so check the Application Password
+            # first: otherwise the run fails only at upload, after all the AI work.
+            me = wp.check_connection()
+            print(f"      Accesso WordPress OK come utente '{me.get('name', '?')}'.")
         existing_posts = wp.fetch_recent_posts(limit=config.research.fetch_existing_posts_limit)
         categories = wp.fetch_categories()
         print(f"      Trovati {len(existing_posts)} articoli esistenti e {len(categories)} categorie.")
